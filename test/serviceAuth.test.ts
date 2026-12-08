@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   SessionClient, buildDelegation, buildGrant, rawSessionSigner, signLine,
 } from '@runonflux/flux-spec-crypto';
+import { SESSION_LIMITS } from '@runonflux/flux-spec';
 import { createServiceAuth } from '../src/serviceAuth.ts';
 import { memoryNonceStore } from '../src/nonces.ts';
 import type { NetworkReader } from '../src/network.ts';
@@ -81,6 +82,16 @@ test('refuses the same request a second time', async () => {
   assert.equal((await check.verify(request)).ok, true);
   const again = await check.verify(request);
   assert.deepEqual(again.ok ? null : again.message, 'This request was already received');
+});
+
+test('keeps a request\'s nonce until twice the window after the request was signed', async () => {
+  const held: Date[] = [];
+  const store = memoryNonceStore();
+  const nonces = { recordOnce: (key: string, at: Date) => { held.push(at); return store.recordOnce(key, at); } };
+  const signedAt = Date.now();
+  const check = createServiceAuth({ serviceName: SERVICE, network: 'mainnet', reader: readerOf(), nonces });
+  assert.equal((await check.verify(await signed('/api/v1/files', { now: signedAt }))).ok, true);
+  assert.equal(held[0]?.getTime(), Math.floor(signedAt / 1000) * 1000 + 2 * SESSION_LIMITS.window);
 });
 
 test('refuses a grant issued before the Flux ID\'s revocation cutoff, and accepts one issued after it', async () => {

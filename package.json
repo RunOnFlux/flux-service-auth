@@ -1,6 +1,6 @@
 {
   "name": "@runonflux/flux-service-auth",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Accept Flux session grants in a Node.js service: verify a grant-signed request, its body, its one-time nonce and the caller's revocations.",
   "license": "BlueOak-1.0.0",
   "author": "InFlux Technologies Limited",
@@ -32,12 +32,12 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "@runonflux/flux-spec": "^2.1.0",
-    "@runonflux/flux-spec-backend": "^2.1.0"
+    "@runonflux/flux-spec": "^3.0.0",
+    "@runonflux/flux-spec-backend": "^3.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@runonflux/flux-spec-crypto": "^2.1.0",
+    "@runonflux/flux-spec-crypto": "^3.0.0",
     "@types/express": "^5.0.6",
     "@types/formidable": "^3.5.1",
     "@types/node": "^24.19.4",

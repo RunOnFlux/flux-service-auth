@@ -104,8 +104,8 @@ export function createServiceAuth(options: ServiceAuthOptions): ServiceAuth {
       }
       if (!result.ok) return { ok: false, status: 401, message: result.message };
       if (result.approvalKey !== undefined) return { ok: false, status: 401, message: 'This service takes no team approval' };
-      const { key, nonce, created } = result.replayKey;
-      if (!await nonces.recordOnce(`grant ${key} ${nonce}`, new Date(created * 1000 + 2 * SESSION_LIMITS.window))) {
+      const { key, nonce, issued } = result.replayKey;
+      if (!await nonces.recordOnce(`grant ${key} ${nonce}`, new Date(issued + 2 * SESSION_LIMITS.window))) {
         return { ok: false, status: 401, message: 'This request was already received' };
       }
       return { ok: true, value: { fluxid: result.fluxid, team: result.team, signedBody: result.contentDigest ?? null } };
