@@ -21,10 +21,7 @@ import {
   requireCaller, keepRawBody, fluxCaller, signedBodyReceived,
 } from '@runonflux/flux-service-auth';
 
-const reader = createNetworkReader('mainnet', {
-  // At least two node list sources; prefer one you operate beside the public one.
-  bootstrapUrls: ['https://api.runonflux.io', 'https://node.example.com'],
-});
+const reader = createNetworkReader('mainnet');
 const nonces = await mongoNonceStore(db.collection('session_nonces'));
 const auth = createServiceAuth({
   serviceName: 'api.example.runonflux.io', // as the browser names this service
@@ -83,9 +80,11 @@ A request presenting a grant is never passed to the `legacy` check, whatever it 
 
 No single source decides anything:
 
-- **The node list** comes from every `bootstrapUrls` source (at least two) and holds only the
-  entries all of them agree on, key and address included. A forged source can remove nodes,
-  never add one or change one. The list is refused when the sources disagree materially.
+- **The node list** comes from `https://api.runonflux.io` (InFlux's round-robin address,
+  TLS-verified) unless `bootstrapUrls` names others. Given more than one, it holds only the
+  entries every answering source agrees on, key and address included: a forged source can
+  remove nodes, never add one or change one, and the list is refused when the sources
+  disagree materially.
 - **Each read asks a fresh random sample of nodes** from that list (`sampleSize`, default 5)
   directly, and fails with fewer than `minResponders` answers (default 3).
 - **A revocation** is the latest any answering node holds. It carries the wallet's signature,
