@@ -1,6 +1,6 @@
 {
   "name": "@runonflux/flux-service-auth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Accept Flux session grants in a Node.js service: verify a grant-signed request, its body, its one-time nonce and the caller's revocations.",
   "license": "BlueOak-1.0.0",
   "author": "InFlux Technologies Limited",
