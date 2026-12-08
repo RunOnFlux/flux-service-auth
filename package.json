@@ -1,0 +1,55 @@
+{
+  "name": "@runonflux/flux-service-auth",
+  "version": "0.0.0",
+  "description": "Accept Flux session grants in a Node.js service: verify a grant-signed request, its body, its one-time nonce and the caller's revocations.",
+  "license": "BlueOak-1.0.0",
+  "author": "InFlux Technologies Limited",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RunOnFlux/flux-service-auth.git"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "test": "node --test 'test/*.test.ts'",
+    "test:mongo": "node --test 'test/mongo/**/*.test.ts'",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run build",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@runonflux/flux-spec": "^2.1.0",
+    "@runonflux/flux-spec-backend": "^2.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@runonflux/flux-spec-crypto": "^2.1.0",
+    "@types/express": "^5.0.6",
+    "@types/formidable": "^3.5.1",
+    "@types/node": "^24.19.4",
+    "eslint": "^10.16.0",
+    "express": "^5.3.0",
+    "formidable": "^3.5.4",
+    "mongodb": "^7.10.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

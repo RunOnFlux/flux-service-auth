@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  # A change reaches main only through a pull request, so a branch is tested once, as
+  # its pull request. A push to main is tested by the publish workflow, which reuses
+  # this one, so nothing publishes on a matrix that never ran.
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # engines.node is >=24: the floor is tested so code that needs a newer built-in
+      # fails here, not at a consumer on Node 24.
+      matrix:
+        node: ['24', '26']
+
+    services:
+      mongo:
+        image: mongo:8.0
+        ports: ['27017:27017']
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      # Fails if package.json and the lock disagree. Dependencies' install scripts do not run (.npmrc).
+      - run: npm ci
+
+      # What the package depends on at runtime carries no known vulnerability.
+      - run: npm audit --omit=dev
+
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:mongo
+        env:
+          MONGO_URL: mongodb://127.0.0.1:27017
+      - run: npm run build
+
+  # The tests import from source, so they cannot see a published package that fails
+  # to install, import or type-check.
+  consume:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: The packed package installs into a clean project, imports, and type-checks strictly
+        run: |
+          set -euo pipefail
+          tarball="$PWD/$(npm pack --silent --ignore-scripts)"
+          consumer="$(mktemp -d)"
+          cp test/consumer/use.ts test/consumer/tsconfig.json "$consumer/"
+          cd "$consumer"
+          npm init -y >/dev/null
+          npm pkg set type=module
+          npm install --no-audit --no-fund --ignore-scripts "$tarball" typescript@~6.0.3 @types/node@^24
+          node --input-type=module -e "
+            const auth = await import('@runonflux/flux-service-auth');
+            for (const name of ['createNetworkReader', 'createServiceAuth', 'createNodeReportCheck', 'mongoNonceStore', 'requireCaller', 'signedBodyReceived', 'keepRawBody', 'fluxCaller']) {
+              if (typeof auth[name] !== 'function') throw new Error(name + ' is not exported');
+            }
+            console.log('the packed package imports');
+          "
+          npx tsc -p tsconfig.json
