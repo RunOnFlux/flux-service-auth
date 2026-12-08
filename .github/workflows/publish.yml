@@ -66,7 +66,7 @@ jobs:
           fi
           version=$(node -p "require('./package.json').version")
           tag="$(node -p "require('./package.json').name")@$version"
-          before=$(git show HEAD^1:package.json 2>/dev/null | node -e "let s = ''; process.stdin.on('data', (d) => { s += d; }).on('end', () => { try { console.log(JSON.parse(s).version); } catch { console.log(''); } })")
+          before=$( (git show HEAD^1:package.json 2>/dev/null || true) | node -e "let s = ''; process.stdin.on('data', (d) => { s += d; }).on('end', () => { try { console.log(JSON.parse(s).version); } catch { console.log(''); } })")
           if [ "$before" = "$version" ]; then
             echo "$tag was not set by this commit"
             exit 0
