@@ -110,6 +110,14 @@ test('refuses a request carrying a delegation: a service acts for the grant\'s o
   assert.deepEqual(verdict.ok ? null : verdict.status, 401);
 });
 
+test('refuses a credential that is not one without reading the network', async () => {
+  let reads = 0;
+  const counted = readerOf({ teamIds: () => { reads += 1; return Promise.resolve(['1Team']); } });
+  const verdict = await auth(counted).verify({ method: 'GET', target: '/x', headers: { authorization: 'FluxGrant grant="x"' } });
+  assert.deepEqual(verdict, { ok: false, status: 401, message: 'Authorization is not a FluxGrant credential' });
+  assert.equal(reads, 0);
+});
+
 test('presents a grant only for a FluxGrant Authorization header', async () => {
   const check = auth();
   assert.equal(check.presentsGrant((await signed('/x')).headers), true);

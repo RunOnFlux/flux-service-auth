@@ -54,6 +54,7 @@ const READ_TIMEOUT_MS = 4_000;
 const NODE_LIST_TIMEOUT_MS = 20_000;
 const MAX_CACHED_REVOCATIONS = 50_000;
 const DEFAULT_API_PORT = 16127;
+const RETRY_AFTER_FAILURE_MS = 30_000;
 
 const OUTPOINT = /^[0-9a-f]{64}:\d{1,5}$/;
 const HEX_KEY = /^(?:0[23][0-9a-f]{64}|04[0-9a-f]{128})$/;
@@ -149,6 +150,7 @@ export function createNetworkReader(network: SessionNetwork, options: NetworkRea
 
   let list: { entries: NodeEntry[]; byOutpoint: Map<string, NodeEntry>; readAt: number } | null = null;
   let listing: Promise<void> | null = null;
+  let listFailedAt = -Infinity;
 
   async function readList(): Promise<void> {
     const settled = await Promise.allSettled(sources.map(
@@ -162,8 +164,12 @@ export function createNetworkReader(network: SessionNetwork, options: NetworkRea
   }
 
   async function agreedList(): Promise<NonNullable<typeof list>> {
-    if (!list || now() - list.readAt >= NODE_LIST_TTL_MS) {
-      listing ??= readList().finally(() => { listing = null; });
+    // After a failed read the list is not read again for a while: a request meanwhile is
+    // answered from the list held, or refused at once.
+    if ((!list || now() - list.readAt >= NODE_LIST_TTL_MS) && now() - listFailedAt >= RETRY_AFTER_FAILURE_MS) {
+      listing ??= readList()
+        .catch((err: unknown) => { listFailedAt = now(); throw err; })
+        .finally(() => { listing = null; });
       try {
         await listing;
       } catch (err) {
@@ -206,6 +212,7 @@ export function createNetworkReader(network: SessionNetwork, options: NetworkRea
 
   let team: { ids: string[]; readAt: number } | null = null;
   let teaming: Promise<void> | null = null;
+  let teamFailedAt = -Infinity;
 
   async function readTeam(): Promise<void> {
     const answers = await ask('/flux/fluxids', (data) => {
@@ -253,8 +260,10 @@ export function createNetworkReader(network: SessionNetwork, options: NetworkRea
     },
 
     async teamIds() {
-      if (!team || now() - team.readAt >= TEAM_TTL_MS) {
-        teaming ??= readTeam().finally(() => { teaming = null; });
+      if ((!team || now() - team.readAt >= TEAM_TTL_MS) && now() - teamFailedAt >= RETRY_AFTER_FAILURE_MS) {
+        teaming ??= readTeam()
+          .catch((err: unknown) => { teamFailedAt = now(); throw err; })
+          .finally(() => { teaming = null; });
         try {
           await teaming;
         } catch (err) {

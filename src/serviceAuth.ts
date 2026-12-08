@@ -8,7 +8,7 @@
  * approval is refused.
  */
 
-import { AUTH_SCHEME, SESSION_LIMITS, type SessionNetwork } from '@runonflux/flux-spec';
+import { AUTH_SCHEME, SESSION_LIMITS, parseAuthorization, type SessionNetwork } from '@runonflux/flux-spec';
 import { verifySessionRequest } from '@runonflux/flux-spec-backend';
 import type { NonceStore } from './nonces.ts';
 import type { NetworkReader } from './network.ts';
@@ -76,6 +76,10 @@ export function createServiceAuth(options: ServiceAuthOptions): ServiceAuth {
     },
 
     async verify(request) {
+      // A credential that is not one is refused before anything is read from the network.
+      if (parseAuthorization(header(request.headers, 'authorization')) === null) {
+        return { ok: false, status: 401, message: 'Authorization is not a FluxGrant credential' };
+      }
       let teamIds: string[];
       try {
         teamIds = await reader.teamIds();
