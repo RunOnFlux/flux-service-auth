@@ -1,4 +1,4 @@
-export { createNetworkReader, nodeEntryOf, reconcileNodeLists, sample } from './network.ts';
+export { DEFAULT_BOOTSTRAP_URL, createNetworkReader, nodeEntryOf, reconcileNodeLists, sample } from './network.ts';
 export type { Fetch, NetworkReader, NetworkReadOptions, NodeEntry } from './network.ts';
 export { createServiceAuth } from './serviceAuth.ts';
 export type { GrantCaller, ServiceAuth, ServiceAuthOptions, SignedRequest, Verdict } from './serviceAuth.ts';

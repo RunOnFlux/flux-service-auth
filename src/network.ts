@@ -1,7 +1,8 @@
 /**
  * What a service reads from the Flux network, read so that no single source decides it.
  *
- * - The node list comes from at least two sources and holds only the entries every
+ * - The node list comes from the bootstrap sources, `https://api.runonflux.io` unless
+ *   others are given. With more than one, it holds only the entries every answering
  *   source agrees on: a forged source can remove nodes from it, never add its own or
  *   change a node's key or address.
  * - A fact is asked of a random sample of nodes from that list, freshly drawn for each
@@ -31,10 +32,10 @@ export interface NodeEntry {
 
 export interface NetworkReadOptions {
   /**
-   * At least two node list sources: Flux node APIs or the round-robin address. Prefer
-   * one you operate beside the public one.
+   * Node list sources: Flux node APIs or the round-robin address. Default
+   * `[DEFAULT_BOOTSTRAP_URL]`; more than one are cross-checked.
    */
-  bootstrapUrls: string[];
+  bootstrapUrls?: string[];
   fetch?: Fetch;
   now?: () => number;
   /** Uniform in [0, 1), for the sample. */
@@ -46,6 +47,9 @@ export interface NetworkReadOptions {
   /** The share of the smallest source list the agreed list must keep, or the list is refused. */
   minAgreeFraction?: number;
 }
+
+/** InFlux's round-robin address, TLS-verified. */
+export const DEFAULT_BOOTSTRAP_URL = 'https://api.runonflux.io';
 
 const NODE_LIST_TTL_MS = 5 * 60_000;
 const REVOCATION_TTL_MS = 60_000;
@@ -85,13 +89,14 @@ export function nodeEntryOf(row: unknown): NodeEntry | null {
 }
 
 /**
- * The entries every list holds unchanged. Throws when fewer than two lists answered, or
- * when the agreement keeps less than `minAgreeFraction` of the smallest list.
+ * The entries every answering list holds unchanged; one answering list is taken whole.
+ * Throws when no list answered, or when the agreement keeps less than `minAgreeFraction`
+ * of the smallest list.
  */
 export function reconcileNodeLists(lists: NodeEntry[][], minAgreeFraction: number): NodeEntry[] {
   const answered = lists.filter((list) => list.length > 0);
   const [first, ...rest] = answered;
-  if (!first || rest.length === 0) throw new Error('fewer than two node list sources answered');
+  if (!first) throw new Error('no node list source answered');
   const same = (e: NodeEntry) => `${e.outpoint} ${e.publicKey} ${e.apiUrl}`;
   const others = rest.map((list) => new Set(list.map(same)));
   const agreed = first.filter((entry) => others.every((set) => set.has(same(entry))));
@@ -137,9 +142,9 @@ export interface NetworkReader {
   teamIds(): Promise<string[]>;
 }
 
-export function createNetworkReader(network: SessionNetwork, options: NetworkReadOptions): NetworkReader {
-  const sources = [...new Set(options.bootstrapUrls)];
-  if (sources.length < 2) throw new TypeError('bootstrapUrls names at least two distinct node list sources');
+export function createNetworkReader(network: SessionNetwork, options: NetworkReadOptions = {}): NetworkReader {
+  const sources = [...new Set(options.bootstrapUrls ?? [DEFAULT_BOOTSTRAP_URL])];
+  if (sources.length === 0) throw new TypeError('bootstrapUrls names no node list source');
   const fetch = options.fetch ?? globalThis.fetch;
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;

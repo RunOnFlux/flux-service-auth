@@ -49,15 +49,24 @@ test('a forged source can remove nodes from the agreed list, but not add one or 
   assert.deepEqual(agreed.map((e) => e.outpoint), honest.slice(1).map((e) => e.outpoint));
 });
 
-test('refuses a node list that one source alone vouches for, or that the sources disagree on', () => {
+test('takes the one answering list whole, and refuses lists the sources disagree on or none answered', () => {
   const honest = entries(NODES);
-  assert.throws(() => reconcileNodeLists([honest, []], 0.8), /fewer than two/);
+  assert.deepEqual(reconcileNodeLists([honest, []], 0.8), honest);
+  assert.deepEqual(reconcileNodeLists([honest], 0.8), honest);
+  assert.throws(() => reconcileNodeLists([[], []], 0.8), /no node list source answered/);
   const halfDifferent = honest.slice(0, 4).concat(entries(Array.from({ length: 4 }, (_, i) => fakeNode(50 + i))));
   assert.throws(() => reconcileNodeLists([honest, halfDifferent], 0.8), /disagree/);
 });
 
-test('needs at least two distinct node list sources', () => {
-  assert.throws(() => createNetworkReader('mainnet', { bootstrapUrls: ['https://a.test', 'https://a.test'] }), /two distinct/);
+test('reads the node list from the round-robin address unless given sources', async () => {
+  const asked: string[] = [];
+  const fetch = ((url: string) => {
+    asked.push(url);
+    return Promise.resolve(Response.json({ status: 'success', data: url.includes('/daemon/') ? NODES : { fluxTeamFluxID: '1Team', fluxSupportTeamFluxID: [] } }));
+  }) as typeof globalThis.fetch;
+  assert.deepEqual(await createNetworkReader('mainnet', { fetch, random: () => 0 }).teamIds(), ['1Team']);
+  assert.deepEqual(asked.filter((u) => u.includes('/daemon/')), ['https://api.runonflux.io/daemon/viewdeterministicfluxnodelist']);
+  assert.throws(() => createNetworkReader('mainnet', { bootstrapUrls: [] }), /no node list source/);
 });
 
 test('takes the latest revocation any answering node holds, so nodes withholding one cannot hide it', async () => {
