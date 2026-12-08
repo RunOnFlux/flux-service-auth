@@ -113,6 +113,36 @@ test('refuses a flux team the answering nodes split on', async () => {
   await assert.rejects(reader(fetch).teamIds(), /no clear flux team/);
 });
 
+test('after a failed node list read, refuses at once for thirty seconds before reading again', async () => {
+  let clock = 1_800_000_100_000;
+  let up = false;
+  const fetch = fakeFetch((url) => (up ? (url.includes('/daemon/') ? success(NODES) : success(null)) : new Error('down')));
+  const read = reader(fetch, { now: () => clock });
+  await assert.rejects(read.nodes());
+  const tried = fetch.calls.length;
+  up = true;
+  clock += 29_000;
+  await assert.rejects(read.nodes());
+  assert.equal(fetch.calls.length, tried);
+  clock += 1_000;
+  assert.equal((await read.nodes()).length, NODES.length);
+});
+
+test('after a failed flux team read, refuses at once for thirty seconds before reading again', async () => {
+  let clock = 1_800_000_100_000;
+  let split = true;
+  const fetch = network((node) => ({ fluxTeamFluxID: split ? `1T${node.ip}` : '1Team', fluxSupportTeamFluxID: [] }));
+  const read = reader(fetch, { now: () => clock });
+  await assert.rejects(read.teamIds(), /no clear flux team/);
+  const tried = fetch.calls.filter((u) => u.includes('/flux/fluxids')).length;
+  split = false;
+  clock += 29_000;
+  await assert.rejects(read.teamIds(), /unknown/);
+  assert.equal(fetch.calls.filter((u) => u.includes('/flux/fluxids')).length, tried);
+  clock += 1_000;
+  assert.deepEqual(await read.teamIds(), ['1Team']);
+});
+
 test('answers a node by its collateral from the agreed list only', async () => {
   const forgedSecond = NODES.slice(1).concat([fakeNode(99)]);
   const fetch = network(() => null, [NODES.concat([fakeNode(99)]), forgedSecond]);
